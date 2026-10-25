@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\SportSession;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -35,15 +36,45 @@ class ChatController extends Controller
 
     /**
      * GET /api/v1/conversations/{id}/messages
-     * Liste chronologique des messages échangés au sein d'une conversation.
+     * Liste chronologique des messages échangés au sein d'une conversation (avec support pagination).
      */
     public function index(int $id, Request $request): JsonResponse
     {
         $conversation = Conversation::findOrFail($id);
+        $perPage = min(max((int) $request->query('per_page', 50), 1), 100);
+
+        if ($request->has('page')) {
+            $paginator = Message::with('sender')
+                ->where('conversation_id', $conversation->id)
+                ->orderByDesc('created_at')
+                ->paginate($perPage);
+
+            $messages = collect($paginator->items())->reverse()->values()->map(fn($m) => [
+                'id'         => $m->id,
+                'body'       => $m->body,
+                'image_url'  => $m->image_url,
+                'sender_id'  => $m->sender_id,
+                'sender'     => [
+                    'id'         => $m->sender->id,
+                    'username'   => $m->sender->username,
+                    'photo_path' => $m->sender->photo_path,
+                ],
+                'created_at' => $m->created_at?->toIso8601String(),
+            ]);
+
+            return response()->json([
+                'data'         => $messages,
+                'current_page' => $paginator->currentPage(),
+                'last_page'    => $paginator->lastPage(),
+                'total'        => $paginator->total(),
+                'has_more'     => $paginator->hasMorePages(),
+            ], 200);
+        }
 
         $messages = Message::with('sender')
             ->where('conversation_id', $conversation->id)
             ->orderBy('created_at', 'asc')
+            ->take($perPage)
             ->get()
             ->map(fn($m) => [
                 'id'         => $m->id,
@@ -70,17 +101,17 @@ class ChatController extends Controller
         $conversation = Conversation::findOrFail($id);
 
         $validated = $request->validate([
-            'body'  => 'nullable|string|max:2000',
+            // body est obligatoire si aucune image n'est jointe, et ne peut pas être vide
+            'body'  => $request->hasFile('image')
+                ? 'nullable|string|max:2000'
+                : 'required|string|min:1|max:2000',
             'image' => 'nullable|file|image|max:10240',
         ]);
 
-        if (empty($validated['body']) && !$request->hasFile('image')) {
-            return response()->json(['message' => 'Le message doit contenir du texte ou une photo.'], 422);
-        }
-
         $imagePath = null;
         if ($request->hasFile('image')) {
-            $imagePath = $request->file('image')->store('chat/messages', 'public');
+            $disk = config('filesystems.default', 'public');
+            $imagePath = $request->file('image')->store('chat/messages', $disk);
         }
 
         $message = Message::create([
@@ -222,5 +253,43 @@ class ChatController extends Controller
         })->sortByDesc(fn($c) => $c['last_message']['created_at'] ?? '2000-01-01')->values();
 
         return response()->json($all, 200);
+    }
+
+    /**
+     * POST /api/v1/conversations/direct
+     * Crée ou récupère une conversation de messagerie directe (DM) entre deux utilisateurs.
+     * Les deux IDs sont triés avant stockage pour garantir l'unicité (A⟷B = B⟷A).
+     */
+    public function getOrCreateDirect(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'user_id' => 'required|exists:users,id|different:' . $request->user()->id,
+        ]);
+
+        $currentId  = $request->user()->id;
+        $targetId   = (int) $validated['user_id'];
+
+        // Tri pour garantir user_a_id < user_b_id (unicité de la paire)
+        [$userAId, $userBId] = $currentId < $targetId
+            ? [$currentId, $targetId]
+            : [$targetId, $currentId];
+
+        $conversation = Conversation::firstOrCreate([
+            'type'      => 'direct',
+            'user_a_id' => $userAId,
+            'user_b_id' => $userBId,
+        ]);
+
+        $target = User::findOrFail($targetId);
+
+        return response()->json([
+            'id'         => $conversation->id,
+            'type'       => 'direct',
+            'title'      => $target->username,
+            'session_id' => null,
+            'team_id'    => null,
+            'user_a_id'  => $userAId,
+            'user_b_id'  => $userBId,
+        ], 200);
     }
 }

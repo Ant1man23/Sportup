@@ -26,6 +26,7 @@ export interface Team {
   wins_count?: number;
   losses_count?: number;
   members?: TeamMember[];
+  my_role?: 'captain' | 'vice_captain' | 'member' | 'none';
 }
 
 export interface CreateTeamPayload {

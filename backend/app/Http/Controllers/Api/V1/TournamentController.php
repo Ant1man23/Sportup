@@ -189,6 +189,14 @@ class TournamentController extends Controller
             return response()->json(['message' => 'Accès refusé.'], 403);
         }
 
+        // Garde anti-double tirage : refuser si le tournoi est déjà lancé ou terminé
+        if (in_array($tournament->status, ['in_progress', 'finished', 'cancelled'])) {
+            return response()->json([
+                'message' => 'Le tirage au sort a déjà été effectué pour ce tournoi.',
+                'status'  => $tournament->status,
+            ], 422);
+        }
+
         $teams = $tournament->teams->shuffle();
         if ($teams->count() < 2) {
             return response()->json(['message' => 'Il faut au moins 2 équipes pour faire le tirage.'], 422);

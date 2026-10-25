@@ -12,6 +12,8 @@ class Conversation extends Model
         'type',
         'session_id',
         'team_id',
+        'user_a_id',   // DM : ID du participant avec le plus petit id
+        'user_b_id',   // DM : ID du participant avec le plus grand id
     ];
 
     public function session(): BelongsTo
@@ -22,6 +24,16 @@ class Conversation extends Model
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);
+    }
+
+    public function userA(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_a_id');
+    }
+
+    public function userB(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_b_id');
     }
 
     public function messages(): HasMany

@@ -30,6 +30,7 @@ import { radius, shadows, spacing } from '../../../theme/spacing';
 import { notificationsApi, NotificationItem } from '../api/notificationsApi';
 import { teamsApi } from '../../teams/api/teamsApi';
 import { sessionsApi } from '../../sessions/api/sessionsApi';
+import { useNotificationStore } from '../../../store/useNotificationStore';
 
 interface NotificationsScreenProps {
   onNavigateBack?: () => void;
@@ -53,26 +54,55 @@ export const NotificationsScreen: React.FC<NotificationsScreenProps> = ({
   const [actionLoadingId, setActionLoadingId] = useState<number | null>(null);
   const [actionFeedback, setActionFeedback] = useState<Record<number, string>>({});
 
-  const fetchNotifications = useCallback(async () => {
+  // ── Pagination ────────────────────────────────────────────────────────────
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  // ── Store global (badge de l'onglet Notifications) ────────────────────────
+  const storeSetNotifications = useNotificationStore((s) => s.setNotifications);
+  const storeMarkAllRead      = useNotificationStore((s) => s.markAllRead);
+  const storeRemove           = useNotificationStore((s) => s.removeNotification);
+
+  const fetchNotifications = useCallback(async (pageToLoad: number = 1, append: boolean = false) => {
     try {
-      const res = await notificationsApi.getNotifications();
-      setNotifications(res.data);
+      if (append) setLoadingMore(true);
+      const res = await notificationsApi.getNotifications(pageToLoad, 20);
+      setNotifications((prev) => (append ? [...prev, ...res.data] : res.data));
       setUnreadCount(res.unread_count);
+      setPage(res.current_page ?? pageToLoad);
+      setHasMore(!!res.has_more);
+
+      // Synchronise le store global sur la première page → badge de l'onglet mis à jour
+      if (!append) {
+        storeSetNotifications(
+          res.data.map((n: NotificationItem) => ({
+            id:         n.id,
+            type:       n.type as any,
+            title:      n.title,
+            body:       n.body ?? '',
+            is_read:    n.is_read,
+            created_at: n.time_ago ?? new Date().toISOString(),
+            data:       n.data ?? undefined,
+          }))
+        );
+      }
     } catch {
       // Fallback: keep empty state if API unavailable
     } finally {
       setLoading(false);
       setRefreshing(false);
+      setLoadingMore(false);
     }
-  }, []);
+  }, [storeSetNotifications]);
 
   useEffect(() => {
-    fetchNotifications();
+    fetchNotifications(1, false);
   }, [fetchNotifications]);
 
   const onRefresh = () => {
     setRefreshing(true);
-    fetchNotifications();
+    fetchNotifications(1, false);
   };
 
   const markAllAsRead = async () => {
@@ -80,6 +110,7 @@ export const NotificationsScreen: React.FC<NotificationsScreenProps> = ({
       await notificationsApi.markAllRead();
       setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
       setUnreadCount(0);
+      storeMarkAllRead(); // ← met à jour le badge global
     } catch {
       // Ignore
     }
@@ -90,6 +121,7 @@ export const NotificationsScreen: React.FC<NotificationsScreenProps> = ({
       await notificationsApi.deleteNotification(id);
       setNotifications((prev) => prev.filter((n) => n.id !== id));
       if (unreadCount > 0) setUnreadCount((c) => Math.max(0, c - 1));
+      storeRemove(id); // ← retire du store global
     } catch {
       // Ignore
     }
@@ -462,6 +494,22 @@ export const NotificationsScreen: React.FC<NotificationsScreenProps> = ({
           </View>
         ))
       )}
+
+      {/* Bouton Charger Plus */}
+      {hasMore && (
+        <TouchableOpacity
+          style={styles.loadMoreBtn}
+          onPress={() => fetchNotifications(page + 1, true)}
+          disabled={loadingMore}
+          activeOpacity={0.8}
+        >
+          {loadingMore ? (
+            <ActivityIndicator size="small" color={colors.primary} />
+          ) : (
+            <Text style={styles.loadMoreText}>Charger les notifications précédentes</Text>
+          )}
+        </TouchableOpacity>
+      )}
     </ScrollView>
   );
 };
@@ -711,5 +759,20 @@ const styles = StyleSheet.create({
     color: colors.muted,
     textAlign: 'center',
     lineHeight: 19,
+  },
+  loadMoreBtn: {
+    marginTop: spacing.md,
+    paddingVertical: spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F1F5F9',
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  loadMoreText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.navy,
   },
 });

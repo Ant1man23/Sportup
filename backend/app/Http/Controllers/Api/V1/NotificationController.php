@@ -15,19 +15,21 @@ class NotificationController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $notifications = Notification::where('user_id', $request->user()->id)
+        $perPage = min(max((int) $request->query('per_page', 20), 1), 50);
+
+        $paginator = Notification::where('user_id', $request->user()->id)
             ->orderByDesc('created_at')
-            ->take(50)
-            ->get()
-            ->map(fn($n) => [
-                'id'       => $n->id,
-                'type'     => $n->type,
-                'title'    => $n->title,
-                'body'     => $n->body,
-                'data'     => $n->data,
-                'is_read'  => $n->is_read,
-                'time_ago' => $n->created_at->diffForHumans(),
-            ]);
+            ->paginate($perPage);
+
+        $notifications = collect($paginator->items())->map(fn($n) => [
+            'id'       => $n->id,
+            'type'     => $n->type,
+            'title'    => $n->title,
+            'body'     => $n->body,
+            'data'     => $n->data,
+            'is_read'  => $n->is_read,
+            'time_ago' => $n->created_at->diffForHumans(),
+        ]);
 
         $unreadCount = Notification::where('user_id', $request->user()->id)
             ->where('is_read', false)
@@ -36,6 +38,10 @@ class NotificationController extends Controller
         return response()->json([
             'data'         => $notifications,
             'unread_count' => $unreadCount,
+            'current_page' => $paginator->currentPage(),
+            'last_page'    => $paginator->lastPage(),
+            'total'        => $paginator->total(),
+            'has_more'     => $paginator->hasMorePages(),
         ], 200);
     }
 

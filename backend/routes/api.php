@@ -53,7 +53,7 @@ Route::prefix('v1')->group(function () {
     Route::get('/teams/by-code/{code}', [TeamController::class, 'showByCode']);
 
     // Authenticated Routes
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['auth:sanctum', 'app.version'])->group(function () {
         // Broadcasting Channels Auth (Pusher / Reverb)
         Route::post('/broadcasting/auth', function (\Illuminate\Http\Request $request) {
             return \Illuminate\Support\Facades\Broadcast::auth($request);
@@ -76,8 +76,9 @@ Route::prefix('v1')->group(function () {
         Route::post('/sessions/{id}/invite', [SessionController::class, 'invitePlayer']);
         Route::get('/calendar', [SessionController::class, 'calendar']);
 
-        // Chat & Conversations (Sessions + Teams + Inbox)
+        // Chat & Conversations (Sessions + Teams + Inbox + Direct Messages)
         Route::get('/conversations', [ChatController::class, 'userConversations']);
+        Route::post('/conversations/direct', [ChatController::class, 'getOrCreateDirect']);
         Route::get('/sessions/{sessionId}/conversation', [ChatController::class, 'getSessionConversation']);
         Route::get('/teams/{teamId}/conversation', [ChatController::class, 'getTeamConversation']);
         Route::get('/conversations/{id}/messages', [ChatController::class, 'index']);

@@ -7,20 +7,22 @@ import {
   TouchableOpacity,
   Text,
   AppState,
-  Platform,
   Animated,
   BackHandler,
+  Linking,
+  Modal,
 } from 'react-native';
-import { Home, Compass, Plus, Users, User } from 'lucide-react-native';
 import { QueryClient, QueryClientProvider, onlineManager, focusManager } from '@tanstack/react-query';
 import NetInfo from '@react-native-community/netinfo';
 import { colors } from './src/theme/colors';
-import { spacing, shadows } from './src/theme/spacing';
+import { spacing } from './src/theme/spacing';
 import { useAuthStore } from './src/store/useAuthStore';
 import { notificationPolling } from './src/services/notificationPolling';
 import { requestNotificationPermission } from './src/services/localNotifications';
 import { fcmService } from './src/services/fcmService';
 import { deepLinkService } from './src/services/deepLinkService';
+import { AuthNavigator, AuthMode } from './src/features/auth/AuthNavigator';
+import { BottomTabBar, TabType } from './src/components/BottomTabBar';
 
 // Screens
 import { HomeScreen } from './src/features/home/screens/HomeScreen';
@@ -32,9 +34,6 @@ import { LiveMatchScreen } from './src/features/matches/screens/LiveMatchScreen'
 import { MatchSummaryScreen } from './src/features/matches/screens/MatchSummaryScreen';
 import { StatisticsScreen } from './src/features/statistics/screens/StatisticsScreen';
 import { ProfileScreen } from './src/features/profile/screens/ProfileScreen';
-import { LoginScreen } from './src/features/auth/screens/LoginScreen';
-import { RegisterScreen } from './src/features/auth/screens/RegisterScreen';
-import { WelcomeScreen } from './src/features/auth/screens/WelcomeScreen';
 import { TournamentsScreen } from './src/features/tournaments/screens/TournamentsScreen';
 import { NotificationsScreen } from './src/features/notifications/screens/NotificationsScreen';
 import { ChatScreen } from './src/features/chat/screens/ChatScreen';
@@ -97,7 +96,31 @@ const queryClient = new QueryClient({
   },
 });
 
-type TabType = 'home' | 'map' | 'teams' | 'profile';
+// ─── Forced Upgrade Modal ──────────────────────────────────────────────────────
+function ForceUpgradeModal({ storeUrl }: { storeUrl: string }) {
+  return (
+    <Modal visible transparent animationType="fade">
+      <View style={styles.upgradeOverlay}>
+        <View style={styles.upgradeCard}>
+          <Text style={styles.upgradeEmoji}>🚀</Text>
+          <Text style={styles.upgradeTitle}>Mise à jour requise</Text>
+          <Text style={styles.upgradeBody}>
+            Une nouvelle version de SportUp est disponible. Mettez à jour l'application pour continuer.
+          </Text>
+          <TouchableOpacity
+            style={styles.upgradeBtn}
+            onPress={() => Linking.openURL(storeUrl)}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.upgradeBtnText}>Mettre à jour →</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+// ─── Types ────────────────────────────────────────────────────────────────────
 type ScreenState =
   | { name: 'tabs'; tab: TabType }
   | { name: 'create_session' }
@@ -143,7 +166,8 @@ function InAppToast({ title, body, onDismiss }: { title: string; body: string; o
 
 function MainAppContent() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
-  const [authMode, setAuthMode] = useState<'welcome' | 'login' | 'register'>('welcome');
+  const [authMode, setAuthMode] = useState<AuthMode>('welcome');
+  const [forceUpgradeUrl, _setForceUpgradeUrl] = useState<string | null>(null);
   const [screenState, setScreenState] = useState<ScreenState>({
     name: 'tabs',
     tab: 'home',
@@ -320,33 +344,10 @@ function MainAppContent() {
   }, []);
 
   if (!isAuthenticated) {
-    if (authMode === 'welcome') {
-      return (
-        <WelcomeScreen
-          onNavigateLogin={() => setAuthMode('login')}
-          onNavigateRegister={() => setAuthMode('register')}
-        />
-      );
-    }
-    return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor={colors.navy} />
-        {authMode === 'login' ? (
-          <LoginScreen
-            onNavigateRegister={() => setAuthMode('register')}
-            onNavigateBack={() => setAuthMode('welcome')}
-          />
-        ) : (
-          <RegisterScreen
-            onNavigateLogin={() => setAuthMode('login')}
-            onNavigateBack={() => setAuthMode('welcome')}
-          />
-        )}
-      </SafeAreaView>
-    );
+    return <AuthNavigator authMode={authMode} setAuthMode={setAuthMode} />;
   }
 
-  const currentTab = screenState.name === 'tabs' ? screenState.tab : 'home';
+
 
   const renderCurrentScreen = () => {
     switch (screenState.name) {
@@ -531,6 +532,9 @@ function MainAppContent() {
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
 
+      {/* Modale de mise à jour forcée (426 Upgrade Required) */}
+      {forceUpgradeUrl && <ForceUpgradeModal storeUrl={forceUpgradeUrl} />}
+
       {/* In-app notification toast */}
       {toast && (
         <InAppToast
@@ -545,86 +549,11 @@ function MainAppContent() {
 
       {/* BOTTOM TAB BAR */}
       {screenState.name === 'tabs' && (
-        <View style={styles.tabBar}>
-          {/* 1. ACCUEIL */}
-          <TouchableOpacity
-            style={styles.tabItem}
-            onPress={() => switchTab('home')}
-            activeOpacity={0.8}
-          >
-            <Home
-              size={22}
-              color={currentTab === 'home' ? colors.primary : colors.muted}
-              strokeWidth={currentTab === 'home' ? 2.4 : 1.8}
-            />
-            <Text style={[styles.tabLabel, currentTab === 'home' && styles.tabLabelActive]}>
-              Accueil
-            </Text>
-            {currentTab === 'home' && <View style={styles.activeDot} />}
-          </TouchableOpacity>
-
-          {/* 2. CARTE */}
-          <TouchableOpacity
-            style={styles.tabItem}
-            onPress={() => switchTab('map')}
-            activeOpacity={0.8}
-          >
-            <Compass
-              size={22}
-              color={currentTab === 'map' ? colors.primary : colors.muted}
-              strokeWidth={currentTab === 'map' ? 2.4 : 1.8}
-            />
-            <Text style={[styles.tabLabel, currentTab === 'map' && styles.tabLabelActive]}>
-              Carte
-            </Text>
-            {currentTab === 'map' && <View style={styles.activeDot} />}
-          </TouchableOpacity>
-
-          {/* 3. CRÉER (+) */}
-          <View style={styles.createTabContainer}>
-            <TouchableOpacity
-              style={styles.createTabItem}
-              onPress={() => navigateTo({ name: 'create_session' })}
-              activeOpacity={0.88}
-            >
-              <Plus size={24} color="#FFFFFF" strokeWidth={2.8} />
-            </TouchableOpacity>
-          </View>
-
-          {/* 4. ÉQUIPES */}
-          <TouchableOpacity
-            style={styles.tabItem}
-            onPress={() => switchTab('teams')}
-            activeOpacity={0.8}
-          >
-            <Users
-              size={22}
-              color={currentTab === 'teams' ? colors.primary : colors.muted}
-              strokeWidth={currentTab === 'teams' ? 2.4 : 1.8}
-            />
-            <Text style={[styles.tabLabel, currentTab === 'teams' && styles.tabLabelActive]}>
-              Équipes
-            </Text>
-            {currentTab === 'teams' && <View style={styles.activeDot} />}
-          </TouchableOpacity>
-
-          {/* 5. PROFIL */}
-          <TouchableOpacity
-            style={styles.tabItem}
-            onPress={() => switchTab('profile')}
-            activeOpacity={0.8}
-          >
-            <User
-              size={22}
-              color={currentTab === 'profile' ? colors.primary : colors.muted}
-              strokeWidth={currentTab === 'profile' ? 2.4 : 1.8}
-            />
-            <Text style={[styles.tabLabel, currentTab === 'profile' && styles.tabLabelActive]}>
-              Profil
-            </Text>
-            {currentTab === 'profile' && <View style={styles.activeDot} />}
-          </TouchableOpacity>
-        </View>
+        <BottomTabBar
+          currentTab={screenState.tab}
+          onSwitchTab={switchTab}
+          onCreateSession={() => navigateTo({ name: 'create_session' })}
+        />
       )}
     </SafeAreaView>
   );
@@ -648,58 +577,53 @@ const styles = StyleSheet.create({
   body: {
     flex: 1,
   },
-  tabBar: {
-    flexDirection: 'row',
-    height: 64,
-    backgroundColor: colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderLight,
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    paddingHorizontal: spacing.xs,
-    paddingBottom: Platform.OS === 'ios' ? 16 : 4,
-    ...shadows.tabBar,
-  },
-  tabItem: {
-    alignItems: 'center',
-    justifyContent: 'center',
+  // ── Force Upgrade Modal ──
+  upgradeOverlay: {
     flex: 1,
-    paddingVertical: 6,
-    position: 'relative',
+    backgroundColor: 'rgba(0,0,0,0.75)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.xl,
   },
-  tabLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.muted,
-    marginTop: 4,
+  upgradeCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 24,
+    padding: spacing.xl,
+    alignItems: 'center',
+    gap: spacing.md,
+    width: '100%',
+    maxWidth: 360,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.3,
+    shadowRadius: 24,
+    elevation: 20,
   },
-  tabLabelActive: {
-    color: colors.primary,
+  upgradeEmoji: { fontSize: 48 },
+  upgradeTitle: {
+    fontSize: 20,
     fontWeight: '800',
+    color: colors.text,
+    letterSpacing: -0.4,
+    textAlign: 'center',
   },
-  activeDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
+  upgradeBody: {
+    fontSize: 14,
+    color: colors.muted,
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+  upgradeBtn: {
     backgroundColor: colors.primary,
-    marginTop: 2,
+    borderRadius: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 32,
+    marginTop: spacing.sm,
   },
-  createTabContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: 56,
-  },
-  createTabItem: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    elevation: 6,
+  upgradeBtnText: {
+    color: '#FFF',
+    fontSize: 15,
+    fontWeight: '700',
   },
 });
+

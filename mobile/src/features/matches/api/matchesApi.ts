@@ -280,6 +280,8 @@ export interface Match {
   sets_won_a?: number;
   sets_won_b?: number;
   set_scores?: SetScore[];
+  /** Slug du sport (ex: 'volleyball', 'football') — fourni par session.sport.slug */
+  sport_slug?: string;
 }
 
 export interface StartMatchPayload {

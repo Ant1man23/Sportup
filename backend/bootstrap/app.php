@@ -19,6 +19,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(prepend: [
             \Illuminate\Http\Middleware\HandleCors::class,
         ]);
+
+        // Alias pour le contrôle de version minimale de l'app mobile
+        $middleware->alias([
+            'app.version' => \App\Http\Middleware\CheckAppVersion::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // Toujours retourner du JSON pour les routes /api/*

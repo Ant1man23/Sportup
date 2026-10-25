@@ -1,4 +1,78 @@
-export type SportSlug = 'football' | 'basketball' | 'volleyball' | 'table-tennis';
+// ─── Sports ───────────────────────────────────────────────────────────────────
+
+/** Miroir de la colonne `sports.slug` en base de données */
+export type SportSlug =
+  | 'football'
+  | 'football-5v5'
+  | 'basketball'
+  | 'basketball-3x3'
+  | 'volleyball'
+  | 'table-tennis'
+  | 'athletics';
+
+// ─── Users & Roles ────────────────────────────────────────────────────────────
+
+/** Miroir de l'enum `users.role` */
+export type UserRole =
+  | 'player'
+  | 'team_manager'
+  | 'organizer'
+  | 'referee'
+  | 'spectator'
+  | 'admin';
+
+/** Miroir de l'enum `users.level` */
+export type SkillLevel = 'beginner' | 'intermediate' | 'advanced';
+
+// ─── Match Events ─────────────────────────────────────────────────────────────
+
+/**
+ * Miroir de l'enum `match_events.type` — V1 + V2 (assists, rebounds, etc.)
+ * ⚠️  Toute modification de l'enum SQL doit être reflétée ici.
+ */
+export type MatchEventType =
+  | 'goal'
+  | 'assist'
+  | 'basket'
+  | 'point'
+  | 'rebound'
+  | 'block'
+  | 'steal'
+  | 'foul'
+  | 'card_yellow'
+  | 'card_red'
+  | 'substitution';
+
+// ─── Notifications ────────────────────────────────────────────────────────────
+
+/**
+ * Miroir du champ `notifications.type` — V1 + V2.
+ * ⚠️  Toute nouvelle notification côté serveur doit être ajoutée ici.
+ */
+export type NotificationType =
+  | 'session_reminder'
+  | 'session_invitation'
+  | 'session_cancelled'
+  | 'team_invitation'
+  | 'tournament_invitation'
+  | 'tournament_registration'
+  | 'tournament_draw'
+  | 'tournament_match_scheduled'
+  | 'new_message'
+  | 'match_result'
+  | 'system'
+  // Preference / notification-screen types
+  | 'participant'
+  | 'spots'
+  | 'reminder'
+  | 'match_start';
+
+// ─── Sessions ─────────────────────────────────────────────────────────────────
+
+export type SessionType = 'find_players' | 'find_opponent' | 'free_match';
+export type SessionStatus = 'open' | 'full' | 'in_progress' | 'finished' | 'cancelled';
+
+// ─── Tournaments ──────────────────────────────────────────────────────────────
 
 export type TournamentFormat = 'groups' | 'knockout' | 'groups_then_knockout';
 export type TournamentStatus = 'draft' | 'open' | 'registration' | 'in_progress' | 'finished' | 'cancelled';
@@ -67,6 +141,10 @@ export interface TournamentMatch {
   team_b?: { id: number; name: string };
 }
 
+// ─── Teams ────────────────────────────────────────────────────────────────────
+
+export type TeamRole = 'captain' | 'vice_captain' | 'member';
+
 export interface TeamInvitation {
   id: number;
   team_id: number;
@@ -85,6 +163,10 @@ export interface TeamInvitation {
   created_at?: string;
 }
 
+// ─── Chat & Conversations ─────────────────────────────────────────────────────
+
+export type ConversationType = 'session' | 'team' | 'direct';
+
 export interface ConversationMessage {
   id: number;
   conversation_id?: number;
@@ -99,10 +181,14 @@ export interface ConversationMessage {
   created_at: string;
 }
 
+// ─── Notifications ────────────────────────────────────────────────────────────
+
 export interface NotificationPref {
-  type: string;
+  type: NotificationType;
   push_enabled: boolean;
 }
+
+// ─── Statistics ───────────────────────────────────────────────────────────────
 
 export interface UserStatHistory {
   id: number;
@@ -120,3 +206,14 @@ export interface UserStatHistory {
   };
   played_at: string;
 }
+
+// ─── API Error ────────────────────────────────────────────────────────────────
+
+export interface ApiError {
+  error?: string;
+  message: string;
+  /** Présent si le serveur répond 426 Upgrade Required */
+  min_version?: string;
+  store_url?: string;
+}
+

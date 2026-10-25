@@ -266,3 +266,120 @@ Toutes les erreurs renvoyées par l'API suivent la structure suivante :
   }
 }
 ```
+
+---
+
+## 10. Versionnement de l'application
+
+### Header requis sur toutes les requêtes authentifiées
+
+```
+X-App-Version: 2.0.0
+```
+
+### `426 Upgrade Required` — Version trop ancienne
+
+Retourné lorsque `X-App-Version` est inférieur à la version minimale configurée sur le serveur (`MIN_CLIENT_VERSION` dans `.env`).
+
+```json
+{
+  "error": "app_version_outdated",
+  "message": "Votre application est trop ancienne. Veuillez la mettre à jour depuis le store.",
+  "min_version": "2.0.0",
+  "client_version": "1.4.2",
+  "store_url": "https://play.google.com/store/apps/details?id=mg.sportup"
+}
+```
+
+---
+
+## 11. Chat — Messagerie Directe (DM) *(V2)*
+
+### `POST /conversations/direct`
+* **Auth Requise**
+* **Description** : Crée ou récupère une conversation directe entre l'utilisateur courant et la cible. Les IDs sont triés (user_a < user_b) pour garantir l'unicité.
+* **Body** :
+  ```json
+  { "user_id": 42 }
+  ```
+* **Response 200 OK** :
+  ```json
+  {
+    "id": 15,
+    "type": "direct",
+    "title": "johndoe",
+    "session_id": null,
+    "team_id": null,
+    "user_a_id": 12,
+    "user_b_id": 42
+  }
+  ```
+* **Response 422** : `user_id` manquant, inexistant, ou identique à soi-même.
+
+---
+
+## 12. Annuaire des Terrains *(V2 — Venues)*
+
+### `GET /venues`
+* **Public**
+* **Query params** : `?city=Antananarivo&sport_id=1&verified=true`
+* **Response 200 OK** : Tableau de `Venue`.
+
+### `POST /venues`
+* **Auth Requise**
+* **Body** : Nom, ville, coordonnées GPS, sport(s), surface, commodités, tarif/heure MGA, horaires.
+* **Response 201 Created** : `Venue` créé avec `is_verified: false`.
+
+### `PUT /venues/{id}`
+* **Auth Requise** — créateur ou admin uniquement.
+* **Response 200 OK** : Terrain mis à jour.
+
+---
+
+## 13. Préférences de Notification *(V2)*
+
+### `GET /notification-preferences`
+* **Auth Requise**
+* **Response 200 OK** :
+  ```json
+  [
+    { "type": "session_reminder", "push_enabled": true },
+    { "type": "new_message",      "push_enabled": true },
+    { "type": "team_invitation",  "push_enabled": false }
+  ]
+  ```
+
+### `PUT /notification-preferences`
+* **Auth Requise**
+* **Body** :
+  ```json
+  {
+    "preferences": [
+      { "type": "new_message", "push_enabled": false }
+    ]
+  }
+  ```
+* **Response 200 OK** : Préférences mises à jour.
+
+---
+
+## 14. Statistiques avancées *(V2)*
+
+### `GET /users/{id}/statistics/history`
+* **Auth Requise**
+* **Description** : Retourne l'historique match par match pour les graphiques de progression.
+* **Query params** : `?sport_id=1&limit=20`
+* **Response 200 OK** :
+  ```json
+  [
+    {
+      "id": 1,
+      "match_id": 45,
+      "sport_id": 2,
+      "played_at": "2026-10-20T18:30:00Z",
+      "stats_json": {
+        "goals": 2, "assists": 1, "result": "win"
+      }
+    }
+  ]
+  ```

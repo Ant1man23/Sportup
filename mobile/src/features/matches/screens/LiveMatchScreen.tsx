@@ -48,6 +48,7 @@ import {
 import { matchLiveSync, SyncConnectionStatus } from '../../../services/matchLiveSync';
 import { offlineQueueService } from '../../../services/offlineQueue';
 import { useAuthStore } from '../../../store/useAuthStore';
+import { useMatchStore } from '../../../store/useMatchStore';
 import { isSetSport } from '../config/sportMatchConfig';
 
 interface LiveMatchScreenProps {
@@ -101,6 +102,16 @@ export const LiveMatchScreen: React.FC<LiveMatchScreenProps> = ({
         matchesApi.getMatchStatistics(matchId).catch(() => null),
       ]);
       setMatch(matchData);
+      // ── Synchronise le store global avec les données du match ───────────────
+      useMatchStore.getState().setMatch({
+        matchId:       matchData.id,
+        status:        matchData.status as any,
+        scoreA:        matchData.score_team_a,
+        scoreB:        matchData.score_team_b,
+        currentPeriod: matchData.current_period,
+        totalPeriods:  matchData.total_periods,
+        isSetsSport:   isSetSport(matchData.sport_slug),
+      });
       if (statsData) {
         setStatistics(statsData);
       }
@@ -152,8 +163,20 @@ export const LiveMatchScreen: React.FC<LiveMatchScreenProps> = ({
 
     return () => {
       unsubscribe();
+      useMatchStore.getState().reset(); // nettoie le store quand on quitte le match
     };
   }, [matchId, fetchInitialData]);
+
+  // ── Timer local (tick chaque seconde quand le match est en cours) ────────────
+  // Permet d'afficher un minuteur qui avance sans re-fetch API à chaque seconde.
+  const matchStatus = match?.status;
+  React.useEffect(() => {
+    if (matchStatus !== 'in_progress') return;
+    const timer = setInterval(() => {
+      useMatchStore.getState().tick();
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [matchStatus]);
 
   // Check if current user is the organizer, assigned referee or admin
   const isOrganizer =

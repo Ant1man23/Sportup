@@ -35,6 +35,7 @@ import { Avatar } from '../../../components/Avatar';
 import { InviteModal } from '../../../components/InviteModal';
 import { teamsApi, Team, TeamMember } from '../api/teamsApi';
 import { useAuthStore } from '../../../store/useAuthStore';
+import { useTeamStore } from '../../../store/useTeamStore';
 
 // ─── Level config ─────────────────────────────────────────────────────────────
 const LEVEL_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
@@ -78,6 +79,8 @@ export const TeamDetailScreen: React.FC<TeamDetailScreenProps> = ({
       setLoading(true);
       const data = await teamsApi.getTeamDetails(teamId);
       setTeam(data);
+      useTeamStore.getState().updateMyTeam(teamId, data);
+      useTeamStore.getState().setActiveTeam(teamId);
       Animated.parallel([
         Animated.timing(heroAnim, { toValue: 1, duration: 500, useNativeDriver: true }),
         Animated.timing(slideAnim, { toValue: 0, duration: 500, useNativeDriver: true }),

@@ -24,9 +24,14 @@ import { ApiError } from '../../../api/errorHandler';
 interface LoginScreenProps {
   onNavigateRegister: () => void;
   onNavigateBack?: () => void;
+  onNavigateForgotPassword?: () => void;
 }
 
-export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateRegister, onNavigateBack }) => {
+export const LoginScreen: React.FC<LoginScreenProps> = ({
+  onNavigateRegister,
+  onNavigateBack,
+  onNavigateForgotPassword,
+}) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -220,7 +225,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateRegister, on
           {/* Lien Mot de passe oublié */}
           <TouchableOpacity
             style={styles.forgotPasswordRow}
-            onPress={openForgotPasswordModal}
+            onPress={onNavigateForgotPassword || openForgotPasswordModal}
             activeOpacity={0.7}
           >
             <KeyRound size={13} color={colors.primary} style={{ marginRight: 5 }} />

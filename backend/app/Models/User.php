@@ -70,7 +70,11 @@ class User extends Authenticatable
         if (str_starts_with($this->photo_path, 'http://') || str_starts_with($this->photo_path, 'https://')) {
             return $this->photo_path;
         }
-        return url('/storage/' . ltrim($this->photo_path, '/'));
+        try {
+            return \Illuminate\Support\Facades\Storage::disk(config('filesystems.default', 'public'))->url($this->photo_path);
+        } catch (\Throwable) {
+            return url('/storage/' . ltrim($this->photo_path, '/'));
+        }
     }
 
     protected function casts(): array

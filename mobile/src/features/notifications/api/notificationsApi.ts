@@ -23,11 +23,17 @@ export interface NotificationItem {
 export interface NotificationsResponse {
   data: NotificationItem[];
   unread_count: number;
+  current_page?: number;
+  last_page?: number;
+  total?: number;
+  has_more?: boolean;
 }
 
 export const notificationsApi = {
-  getNotifications: async (): Promise<NotificationsResponse> => {
-    const response = await apiClient.get<NotificationsResponse>('/notifications');
+  getNotifications: async (page: number = 1, perPage: number = 20): Promise<NotificationsResponse> => {
+    const response = await apiClient.get<NotificationsResponse>('/notifications', {
+      params: { page, per_page: perPage },
+    });
     return response.data;
   },
 

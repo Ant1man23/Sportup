@@ -17,6 +17,7 @@ import { Button } from '../../../components/Button';
 import { InviteModal } from '../../../components/InviteModal';
 import { teamsApi, Team } from '../api/teamsApi';
 import { TeamInvitation } from '../../../types';
+import { useTeamStore } from '../../../store/useTeamStore';
 
 export const TeamsListScreen: React.FC<{
   onSelectTeam: (id: number) => void;
@@ -29,10 +30,11 @@ export const TeamsListScreen: React.FC<{
 }) => {
   const [activeTab, setActiveTab] = useState<'my_teams' | 'invitations' | 'find_opponent'>('my_teams');
 
-  // My Teams
-  const [teams, setTeams] = useState<Team[]>([]);
+  // My Teams — initialiser avec le cache local pour affichage instantané
+  const cachedEntries = useTeamStore.getState().myTeams;
+  const [teams, setTeams] = useState<Team[]>(cachedEntries.map((e) => e.team));
   const [selectedTeam, setSelectedTeam] = useState<Team | null>(null);
-  const [loadingTeams, setLoadingTeams] = useState(true);
+  const [loadingTeams, setLoadingTeams] = useState(cachedEntries.length === 0);
 
   // Invitations
   const [invitations, setInvitations] = useState<TeamInvitation[]>([]);
@@ -63,9 +65,16 @@ export const TeamsListScreen: React.FC<{
 
   const fetchMyTeams = useCallback(async () => {
     try {
-      setLoadingTeams(true);
+      if (teams.length === 0) setLoadingTeams(true);
       const list = await teamsApi.listTeams();
       setTeams(list);
+      // Synchroniser useTeamStore
+      useTeamStore.getState().setMyTeams(
+        list.map((t) => ({
+          team: t,
+          role: (t.my_role as any) || 'member',
+        }))
+      );
       if (list.length > 0 && !selectedTeam) {
         const details = await teamsApi.getTeamDetails(list[0].id);
         setSelectedTeam(details);
@@ -75,7 +84,7 @@ export const TeamsListScreen: React.FC<{
     } finally {
       setLoadingTeams(false);
     }
-  }, [selectedTeam]);
+  }, [selectedTeam, teams.length]);
 
   const fetchInvitations = useCallback(async () => {
     try {
@@ -113,7 +122,8 @@ export const TeamsListScreen: React.FC<{
     }
     setCreating(true);
     try {
-      await teamsApi.createTeam(createForm);
+      const created = await teamsApi.createTeam(createForm);
+      useTeamStore.getState().addMyTeam({ team: created, role: 'captain' });
       Alert.alert('Succès', 'Équipe créée !');
       setShowCreateModal(false);
       fetchMyTeams();

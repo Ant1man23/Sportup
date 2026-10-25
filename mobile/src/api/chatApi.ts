@@ -14,17 +14,20 @@ export interface UserSummary {
 
 export interface ConversationItem {
   id: number;
-  type: 'session' | 'team';
+  type: 'session' | 'team' | 'direct';
   title: string;
-  subtitle: string;
+  subtitle?: string;
   session_id?: number | null;
   team_id?: number | null;
+  user_a_id?: number | null;
+  user_b_id?: number | null;
   last_message?: {
     body: string;
     sender?: string;
     created_at?: string;
   } | null;
   messages_count: number;
+  unread_count?: number;
 }
 
 export const chatApi = {
@@ -43,9 +46,26 @@ export const chatApi = {
     return response.data;
   },
 
-  async getMessages(conversationId: number): Promise<ConversationMessage[]> {
-    const response = await apiClient.get(`/conversations/${conversationId}/messages`);
+  /**
+   * Crée ou récupère une conversation directe (DM) avec un autre utilisateur.
+   * Correspondance côté serveur : POST /conversations/direct
+   */
+  async getOrCreateDirectConversation(userId: number): Promise<ConversationItem> {
+    const response = await apiClient.post<ConversationItem>('/conversations/direct', {
+      user_id: userId,
+    });
     return response.data;
+  },
+
+  async getMessages(
+    conversationId: number,
+    params?: { page?: number; per_page?: number }
+  ): Promise<ConversationMessage[]> {
+    const response = await apiClient.get(`/conversations/${conversationId}/messages`, { params });
+    if (response.data && Array.isArray(response.data.data)) {
+      return response.data.data;
+    }
+    return Array.isArray(response.data) ? response.data : [];
   },
 
   async sendMessage(

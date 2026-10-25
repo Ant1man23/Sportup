@@ -53,6 +53,8 @@ apiClient.interceptors.request.use(async (config) => {
   if (authToken) {
     config.headers.Authorization = `Bearer ${authToken}`;
   }
+  // Envoie la version de l'app à chaque requête pour le contrôle côté serveur
+  config.headers['X-App-Version'] = ENV.APP_VERSION ?? '1.0.0';
   return config;
 });
 
